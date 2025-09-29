@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Vendas Moderno</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family: Arial, sans-serif; }
+body { background:#f0f2f5; color:#333; }
+header { background:#1f2937; color:white; text-align:center; padding:15px 0; box-shadow:0 2px 6px rgba(0,0,0,0.2);}
+header h1 { font-size:24px; }
+nav { display:flex; justify-content:center; background:#111827; margin-bottom:10px; flex-wrap:wrap; }
+nav button { padding:10px 20px; border:none; background:none; color:white; cursor:pointer; font-weight:500; transition:0.3s; margin:5px;}
+nav button.active, nav button:hover { background:#374151; border-radius:5px; }
+section { display:none; padding:20px; }
+section.active { display:block; }
+.cards { display:flex; flex-wrap:wrap; gap:15px; margin-bottom:20px; }
+.card { background:white; flex:1; min-width:150px; padding:15px; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,0.1); text-align:center; }
+.card h3 { font-size:14px; margin-bottom:10px; color:#555; }
+.card p { font-size:18px; font-weight:bold; }
+table { width:100%; border-collapse:collapse; margin-top:10px; background:white; border-radius:8px; overflow:hidden; }
+th, td { padding:10px; text-align:left; border-bottom:1px solid #ddd; }
+th { background:#111827; color:white; }
+tr:hover { background:#f3f4f6; }
+.btn { padding:6px 12px; border:none; border-radius:5px; cursor:pointer; transition:0.3s; }
+.btn-edit { background:#4f46e5; color:white; }
+.btn-delete { background:#dc2626; color:white; }
+.btn-pay { background:#16a34a; color:white; }
+.btn-unpay { background:#ef4444; color:white; }
+.form-group { margin-bottom:10px; }
+.form-group label { display:block; margin-bottom:5px; }
+.form-group input, .form-group select { width:100%; padding:8px; border-radius:5px; border:1px solid #ccc; }
+#clientHistory { display:none; margin-top:20px; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Controle de Vendas </h1>
+    <p id="currentDate"></p>
+</header>
+
+<nav>
+    <button class="active" onclick="showSection('dashboard', this)">Inicio</button>
+    <button onclick="showSection('transactions', this)">Transações</button>
+    <button onclick="showSection('products', this)">Produtos</button>
+    <button onclick="showSection('clients', this)">Clientes</button>
+    <button onclick="showSection('revenue', this)">Receita</button>
+</nav>
+
+<section id="dashboard" class="active">
+    <div class="cards">
+        <div class="card"><h3>Total não Pago</h3><p id="totalUnpaid">R$ 0,00</p></div>
+        <div class="card"><h3>Apurado Hoje</h3><p id="todayTotal">R$ 0,00</p></div>
+        <div class="card"><h3>Volume Total</h3><p id="totalVolume">R$ 0,00</p></div>
+        <div class="card"><h3>Custo Total</h3><p id="totalCost">R$ 0,00</p></div>
+        <div class="card"><h3>Lucro Total</h3><p id="totalProfit">R$ 0,00</p></div>
+        <div class="card"><h3>% Lucro</h3><p id="profitPercentage">0%</p></div>
+        <div class="card"><h3>Itens vendidos</h3><p id="stockUsed">0</p></div>
+    </div>
+    <canvas id="salesChart" height="100"></canvas>
+</section>
+
+<section id="transactions">
+    <h2>Registrar Venda</h2>
+    <div class="form-group"><label>Cliente</label><select id="saleClient"></select></div>
+    <div class="form-group"><label>Produto</label><select id="saleProduct"></select></div>
+    <div class="form-group"><label>Quantidade</label><input type="number" id="saleQuantity" min="1" value="1"></div>
+    <button class="btn btn-edit" onclick="addSale()">Registrar Venda</button>
+    <h3>Relatório de Vendas</h3>
+    <table>
+        <thead><tr><th>Cliente</th><th>Produto</th><th>Qtd</th><th>Total</th><th>Ações</th></tr></thead>
+        <tbody id="salesTable"></tbody>
+    </table>
+</section>
+
+<section id="products">
+    <h2>Produtos</h2>
+    <div class="form-group"><label>Nome</label><input type="text" id="productName"></div>
+    <div class="form-group"><label>Custo Total</label><input type="number" id="productCost" step="0.01"></div>
+    <div class="form-group"><label>Quantidade</label><input type="number" id="productQuantity"></div>
+    <div class="form-group"><label>Preço Venda</label><input type="number" id="productPrice" step="0.01"></div>
+    <button class="btn btn-edit" onclick="addProduct()">Salvar Produto</button>
+    <h3>Lista de Produtos</h3>
+    <table>
+        <thead><tr><th>Nome</th><th>Custo Total</th><th>Qtd</th><th>Custo Unitário</th><th>Preço Venda</th><th>Ações</th></tr></thead>
+        <tbody id="productsTable"></tbody>
+    </table>
+</section>
+
+<section id="clients">
+    <h2>Clientes</h2>
+    <div class="form-group"><label>Nome</label><input type="text" id="clientName"></div>
+    <button class="btn btn-edit" onclick="addClient()">Salvar Cliente</button>
+    <h3>Lista de Clientes</h3>
+    <table>
+        <thead><tr><th>Nome</th><th>Valor Total</th><th>Lucro</th><th>Pagamento</th><th>Histórico</th></tr></thead>
+        <tbody id="clientsTable"></tbody>
+    </table>
+
+    <div id="clientHistory">
+        <h3>Histórico de Compras</h3>
+        <table>
+            <thead><tr><th>Data</th><th>Qtd</th><th>Produto</th><th>Total</th><th>Status</th></tr></thead>
+            <tbody id="historyTable"></tbody>
+            <tfoot><tr><td colspan="4" style="text-align:right;font-weight:bold;">Total:</td><td id="historyTotalValue"></td></tr></tfoot>
+        </table>
+    </div>
+</section>
+
+<section id="revenue">
+    <h2>Lucro por Cliente</h2>
+    <canvas id="revenueChart" height="100"></canvas>
+    <table>
+        <thead><tr><th>Cliente</th><th>Total de Vendas</th><th>Custo Total</th><th>Lucro</th></tr></thead>
+        <tbody id="revenueTable"></tbody>
+    </table>
+</section>
+
+<script>
+// ---- Dados ----
+let products = JSON.parse(localStorage.getItem('products')) || [];
+let clients = JSON.parse(localStorage.getItem('clients')) || [];
+let sales = JSON.parse(localStorage.getItem('sales')) || [];
+let paymentStatus = JSON.parse(localStorage.getItem('paymentStatus')) || {};
+
+document.getElementById("currentDate").innerText = formatDate(new Date());
+
+// ---- Funções de Navegação ----
+function showSection(id, btn){
+    document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    updateDashboard();
+    loadProducts();
+    loadClients();
+    loadSales();
+    if(id==='revenue') loadRevenue();
+}
+
+// ---- Produtos ----
+function addProduct(){
+    let name=document.getElementById('productName').value;
+    let cost=parseFloat(document.getElementById('productCost').value);
+    let quantity=parseInt(document.getElementById('productQuantity').value);
+    let price=parseFloat(document.getElementById('productPrice').value);
+    if(name && !isNaN(cost) && !isNaN(price) && quantity>0){
+        products.push({name,cost,quantity,price});
+        localStorage.setItem('products',JSON.stringify(products));
+        document.getElementById('productName').value='';
+        document.getElementById('productCost').value='';
+        document.getElementById('productQuantity').value='';
+        document.getElementById('productPrice').value='';
+        loadProducts(); updateDashboard();
+    }
+}
+
+function editProduct(index){
+    let p = products[index];
+    document.getElementById('productName').value = p.name;
+    document.getElementById('productCost').value = p.cost;
+    document.getElementById('productQuantity').value = p.quantity;
+    document.getElementById('productPrice').value = p.price;
+    products.splice(index,1);
+    localStorage.setItem('products',JSON.stringify(products));
+    loadProducts(); updateDashboard();
+}
+
+function deleteProduct(index){
+    products.splice(index,1);
+    localStorage.setItem('products',JSON.stringify(products));
+    loadProducts(); updateDashboard();
+}
+
+function loadProducts(){
+    let table=document.getElementById('productsTable');
+    let select=document.getElementById('saleProduct');
+    table.innerHTML=''; select.innerHTML='';
+    products.forEach((p,i)=>{
+        let unitCost = p.quantity>0 ? (p.cost/p.quantity).toFixed(2) : 0;
+        table.innerHTML+=`<tr>
+            <td>${p.name}</td><td>R$ ${p.cost.toFixed(2)}</td><td>${p.quantity}</td><td>R$ ${unitCost}</td><td>R$ ${p.price.toFixed(2)}</td>
+            <td>
+                <button class="btn btn-edit" onclick="editProduct(${i})">Editar</button>
+                <button class="btn btn-delete" onclick="deleteProduct(${i})">Excluir</button>
+            </td>
+        </tr>`;
+        select.innerHTML+=`<option value="${i}">${p.name}</option>`;
+    });
+}
+
+// ---- Clientes ----
+function addClient(){
+    let name=document.getElementById('clientName').value;
+    if(name){
+        clients.push({name});
+        paymentStatus[name]=false;
+        localStorage.setItem('clients',JSON.stringify(clients));
+        localStorage.setItem('paymentStatus',JSON.stringify(paymentStatus));
+        document.getElementById('clientName').value='';
+        loadClients();
+    }
+}
+
+function loadClients(){
+    let table=document.getElementById('clientsTable');
+    let select=document.getElementById('saleClient');
+    table.innerHTML=''; select.innerHTML='';
+    clients.forEach((c,i)=>{
+        let clientSales=sales.filter(s=>s.client===c.name);
+        let totalSales = clientSales.reduce((sum,s)=>sum+s.total,0);
+        let totalCost = clientSales.reduce((sum,s)=>sum+s.cost,0);
+        let profit = totalSales - totalCost;
+        let isPaid=paymentStatus[c.name]||false;
+        let btnClass=isPaid?'btn-pay':'btn-unpay';
+        let btnText=isPaid?'Pago':'Pagar';
+        table.innerHTML+=`<tr>
+            <td>${c.name}</td>
+            <td>R$ ${totalSales.toFixed(2)}</td>
+            <td>R$ ${profit.toFixed(2)}</td>
+            <td><button class="btn ${btnClass}" onclick="togglePayment('${c.name}')">${btnText}</button></td>
+            <td><button class="btn btn-edit" onclick="showHistory('${c.name}')">Histórico</button></td>
+        </tr>`;
+        select.innerHTML+=`<option value="${i}">${c.name}</option>`;
+    });
+}
+
+function togglePayment(client){
+    paymentStatus[client]=!paymentStatus[client];
+    localStorage.setItem('paymentStatus',JSON.stringify(paymentStatus));
+    loadClients(); updateDashboard();
+}
+
+function showHistory(client){
+    let historyDiv=document.getElementById('clientHistory');
+    let historyTable=document.getElementById('historyTable');
+    let historyTotal=document.getElementById('historyTotalValue');
+    historyDiv.style.display='block'; historyTable.innerHTML=''; historyTotal.innerText='';
+    let clientSales=sales.filter(s=>s.client===client);
+    let isPaid=paymentStatus[client]||false;
+    if(clientSales.length===0){ historyTable.innerHTML='<tr><td colspan="5">Nenhuma compra registrada</td></tr>'; historyTotal.innerText='R$ 0,00'; return;}
+    let total=0;
+    clientSales.forEach(s=>{ total+=s.total;
+        historyTable.innerHTML+=`<tr><td>${s.date}</td><td>${s.quantity}</td><td>${s.product}</td><td>R$ ${s.total.toFixed(2)}</td><td style="color:${isPaid?'green':'red'}">${isPaid?'Pago':'Não Pago'}</td></tr>`;
+    });
+    historyTotal.innerText='R$ '+total.toFixed(2);
+}
+
+// ---- Vendas ----
+function addSale(){
+    let clientIndex=document.getElementById('saleClient').value;
+    let productIndex=document.getElementById('saleProduct').value;
+    let quantity=parseInt(document.getElementById('saleQuantity').value);
+    if(clientIndex!=='' && productIndex!=='' && quantity>0){
+        let product=products[productIndex];
+        let client=clients[clientIndex];
+        if(quantity>product.quantity){ alert("Quantidade em estoque insuficiente!"); return;}
+        let date=formatDate(new Date());
+        let total=product.price*quantity;
+        sales.push({date, client:client.name, product:product.name, quantity,total, cost:(product.cost/product.quantity)*quantity});
+        product.quantity -= quantity;
+        localStorage.setItem('sales',JSON.stringify(sales));
+        localStorage.setItem('products',JSON.stringify(products));
+        loadSales(); loadClients(); loadProducts(); updateDashboard();
+    }
+}
+
+function editSale(index){
+    let s = sales[index];
+    let clientIndex = clients.findIndex(c=>c.name===s.client);
+    let productIndex = products.findIndex(p=>p.name===s.product);
+    document.getElementById('saleClient').value = clientIndex;
+    document.getElementById('saleProduct').value = productIndex;
+    document.getElementById('saleQuantity').value = s.quantity;
+    let prod = products[productIndex];
+    if(prod) prod.quantity += s.quantity;
+    sales.splice(index,1);
+    localStorage.setItem('sales',JSON.stringify(sales));
+    localStorage.setItem('products',JSON.stringify(products));
+    loadSales(); loadProducts(); loadClients(); updateDashboard();
+}
+
+function deleteSale(index){
+    let s = sales[index];
+    let prod = products.find(p=>p.name===s.product);
+    if(prod) prod.quantity += s.quantity;
+    sales.splice(index,1);
+    localStorage.setItem('sales',JSON.stringify(sales));
+    localStorage.setItem('products',JSON.stringify(products));
+    loadSales(); loadProducts(); loadClients(); updateDashboard();
+}
+
+function loadSales(){
+    let table=document.getElementById('salesTable'); table.innerHTML='';
+    sales.forEach((s,i)=>{
+        table.innerHTML+=`<tr>
+            <td>${s.client}</td><td>${s.product}</td><td>${s.quantity}</td><td>R$ ${s.total.toFixed(2)}</td>
+            <td>
+                <button class="btn btn-edit" onclick="editSale(${i})">Editar</button>
+                <button class="btn btn-delete" onclick="deleteSale(${i})">Excluir</button>
+            </td>
+        </tr>`;
+    });
+}
+
+// ---- Dashboard ----
+let chart, revenueChart;
+function updateDashboard(){
+    let totalVol=0, totalCost=0, totalProfit=0, totalUnpaidVal=0, todayTotal=0, stockUsed=0;
+    let dailyTotals={}, dailyProfit={}; let today=formatDate(new Date());
+    sales.forEach(s=>{
+        totalVol+=s.total; totalProfit+=s.total-s.cost; totalCost+=s.cost;
+        if(!paymentStatus[s.client]) totalUnpaidVal+=s.total;
+        if(s.date===today) todayTotal+=s.total;
+        dailyTotals[s.date]=(dailyTotals[s.date]||0)+s.total;
+        dailyProfit[s.date]=(dailyProfit[s.date]||0)+(s.total-s.cost);
+        stockUsed+=s.quantity;
+    });
+    document.getElementById('totalVolume').innerText='R$ '+totalVol.toFixed(2);
+    document.getElementById('totalCost').innerText='R$ '+totalCost.toFixed(2);
+    document.getElementById('totalProfit').innerText='R$ '+totalProfit.toFixed(2);
+    document.getElementById('profitPercentage').innerText=((totalCost>0)?((totalProfit/totalCost)*100).toFixed(2)+'%':'0%');
+    document.getElementById('totalUnpaid').innerText='R$ '+totalUnpaidVal.toFixed(2);
+    document.getElementById('todayTotal').innerText='R$ '+todayTotal.toFixed(2);
+    document.getElementById('stockUsed').innerText = stockUsed;
+
+    let labels=Object.keys(dailyTotals).sort((a,b)=>{ let pa=a.split('/'); let pb=b.split('/'); return new Date(pa[2],pa[1]-1,pa[0])-new Date(pb[2],pb[1]-1,pb[0]); });
+    let dataTotal=labels.map(l=>dailyTotals[l]); let dataProfit=labels.map(l=>dailyProfit[l]);
+    if(chart) chart.destroy();
+    chart=new Chart(document.getElementById('salesChart'),{
+        type:'bar',
+        data:{labels:labels,datasets:[
+            {label:'Vendas por Dia', data:dataTotal, backgroundColor:'#4f46e5'},
+            {label:'Lucro Diário', data:dataProfit, type:'line', borderColor:'#16a34a', borderWidth:3, fill:false, tension:0.2}
+        ]},
+        options:{ responsive:true, scales:{ y:{ beginAtZero:true, title:{ display:true, text:'R$' }}}}
+    });
+}
+
+// ---- Receita por cliente ----
+function loadRevenue(){
+    let table=document.getElementById('revenueTable'); table.innerHTML='';
+    let labels=[], profits=[];
+    clients.forEach(c=>{
+        let clientSales=sales.filter(s=>s.client===c.name);
+        let totalSales=clientSales.reduce((sum,s)=>sum+s.total,0);
+        let totalCost=clientSales.reduce((sum,s)=>sum+s.cost,0);
+        let profit=totalSales-totalCost;
+        table.innerHTML+=`<tr><td>${c.name}</td><td>R$ ${totalSales.toFixed(2)}</td><td>R$ ${totalCost.toFixed(2)}</td><td>R$ ${profit.toFixed(2)}</td></tr>`;
+        labels.push(c.name); profits.push(profit);
+    });
+    if(revenueChart) revenueChart.destroy();
+    revenueChart=new Chart(document.getElementById('revenueChart'),{
+        type:'bar',
+        data:{ labels:labels, datasets:[{label:'Lucro por Cliente', data:profits, backgroundColor:'#4f46e5'}] },
+        options:{ responsive:true, scales:{ y:{ beginAtZero:true, title:{ display:true, text:'R$' }}}}
+    });
+}
+
+// ---- Utilitários ----
+function formatDate(d){ let dd=('0'+d.getDate()).slice(-2); let mm=('0'+(d.getMonth()+1)).slice(-2); let yyyy=d.getFullYear(); return `${dd}/${mm}/${yyyy}`; }
+
+// ---- Inicialização ----
+loadProducts(); loadClients(); loadSales(); updateDashboard();
+</script>
+
+</body>
+</html>
